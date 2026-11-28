@@ -78,9 +78,8 @@ def test_format_sf_missing_coords_message(capsys) -> None:
 def test_format_sf_relation_type() -> None:
     rel = format_sf(SAMPLE, return_type="relation")
     assert isinstance(rel, duckdb.DuckDBPyRelation)
-    n = rel.count("*")
-    row = n.fetchone()
-    assert row is not None and int(row[0]) == 2
+    rows = rel.count("*").fetchall()
+    assert rows and int(rows[0][0]) == 2
 
 
 def test_format_sf_raises_without_coords() -> None:

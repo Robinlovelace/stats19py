@@ -117,8 +117,8 @@ def test_layer_mixes_vintages(lake: Path, tmp_path: Path) -> None:
     years = [r["year"] for r in summary["rows_by_year"]]
     assert years == [2019, 2024]
     assert any("older DfT vintage" in n for n in summary["notes"])
-    n = duckdb.sql(f"SELECT count(*) FROM '{out}/casualties.parquet'").fetchone()
-    assert n == (4,)
+    rows = duckdb.sql(f"SELECT count(*) FROM '{out}/casualties.parquet'").fetchall()
+    assert rows == [(4,)]
 
 
 def test_layer_never_downloads(lake: Path, tmp_path: Path) -> None:
