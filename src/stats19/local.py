@@ -240,12 +240,13 @@ def year_slice(path: str, years: list[int]) -> Iterator[str]:
         os.close(fd)
         try:
             in_list = ", ".join(str(int(y)) for y in years)
+            escaped_tmp = tmp.replace("'", "''")
             con.execute(
                 f"""
                 COPY (
                     SELECT * FROM read_csv(?, all_varchar = true, header = true)
                     WHERE TRY_CAST("{year_col}" AS INTEGER) IN ({in_list})
-                ) TO '{tmp}' (HEADER, DELIMITER ',')
+                ) TO '{escaped_tmp}' (HEADER, DELIMITER ',')
                 """,
                 [path],
             )

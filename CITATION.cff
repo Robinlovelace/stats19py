@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+title: "stats19: Work with Open Road Traffic Casualty Data from Great Britain (Python)"
+message: "If you use this software, please cite the original stats19 JOSS paper."
+type: software
+authors:
+  - family-names: Lovelace
+    given-names: Robin
+    orcid: "https://orcid.org/0000-0001-5679-6536"
+repository-code: "https://github.com/Robinlovelace/stats19py"
+license: MIT
+preferred-citation:
+  type: article
+  title: "stats19: A package for working with open road crash data"
+  authors:
+    - family-names: Lovelace
+      given-names: Robin
+      orcid: "https://orcid.org/0000-0001-5679-6536"
+    - family-names: Morgan
+      given-names: Malcolm
+      orcid: "https://orcid.org/0000-0002-9488-9183"
+    - family-names: Hama
+      given-names: Layik
+      orcid: "https://orcid.org/0000-0003-1912-4890"
+    - family-names: Padgham
+      given-names: Mark
+      orcid: "https://orcid.org/0000-0003-2172-5265"
+  journal: "Journal of Open Source Software"
+  volume: 4
+  issue: 33
+  start: 1181
+  year: 2019
+  doi: "10.21105/joss.01181"

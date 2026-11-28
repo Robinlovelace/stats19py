@@ -16,7 +16,8 @@ P = "dft-road-casualty-statistics-"
 COL = (
     "collision_index,collision_year,date,time,longitude,latitude,location_easting_osgr,"
     "location_northing_osgr,local_authority_ons_district,local_authority_highway,"
-    "local_authority_highway_current,collision_severity,number_of_casualties\n"
+    "local_authority_highway_current,collision_severity,number_of_casualties,"
+    "junction_detail_historic,junction_detail\n"
 )
 CAS = (
     "collision_index,collision_year,vehicle_reference,casualty_reference,casualty_severity,"
@@ -44,10 +45,10 @@ def lake(tmp_path: Path) -> Path:
         "collision-2024",
         COL
         + "2024A,2024,01/03/2024,08:00,-1.55,53.80,430000,433000,"
-        + "E08000035,E08000035,E08000035,2,2\n"
+        + "E08000035,E08000035,E08000035,2,2,3,13\n"
         + "2024B,2024,02/03/2024,09:00,-1.10,53.95,460000,450000,"
-        + "E06000014,E06000014,E06000014,3,1\n"
-        + "2024C,2024,03/03/2024,10:00,-1,-1,-1,-1,E08000035,E08000035,E08000035,1,1\n",
+        + "E06000014,E06000014,E06000014,3,1,0,0\n"
+        + "2024C,2024,03/03/2024,10:00,-1,-1,-1,-1,E08000035,E08000035,E08000035,1,1,1,0\n",
     )
     _write(
         tmp_path,
@@ -80,10 +81,12 @@ def test_layer_counts_and_modes(lake: Path, tmp_path: Path) -> None:
     assert list(col["collision_index"]) == ["2024A", "2024C"]
     a = col.iloc[0]
     assert (a["n_casualties"], a["n_serious"], a["n_slight"], a["n_ksi"]) == (2, 1, 1, 1)
+    assert (a["junction_detail_historic"], a["junction_detail"]) == (3, 13)
     assert a["ksi_adjusted"] == pytest.approx(1.25)
     assert (a["n_cyclist"], a["n_pedestrian"]) == (1, 1)
     c = col.iloc[1]
     assert (c["n_fatal"], c["n_e_scooter"], c["ksi_adjusted"]) == (1, 1, 1.0)
+    assert (c["junction_detail_historic"], c["junction_detail"]) == (1, 0)
     assert str(a["date"])[:10] == "2024-03-01"
     cas = con.sql(f"SELECT mode FROM '{out}/casualties.parquet' ORDER BY mode").fetchall()
     assert [m for (m,) in cas] == ["cyclist", "e_scooter", "pedestrian"]

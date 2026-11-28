@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run pyright
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.12"
+            pandas-spec: "pandas>=2.0,<3.0"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - name: Run pytest (default lock)
+        if: ${{ !matrix.pandas-spec }}
+        run: |
+          uv sync --python ${{ matrix.python-version }}
+          uv run pytest
+      - name: Run pytest (pandas 2.x compatibility)
+        if: ${{ matrix.pandas-spec }}
+        run: |
+          uv run --no-project --python ${{ matrix.python-version }} --with . --with "${{ matrix.pandas-spec }}" --with pytest pytest
+
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
+      - name: Verify wheel & sdist contents
+        run: |
+          python3 - <<'EOF'
+          import glob, tarfile, zipfile
+
+          wheels = glob.glob("dist/*.whl")
+          sdists = glob.glob("dist/*.tar.gz")
+          assert len(wheels) == 1 and len(sdists) == 1, (wheels, sdists)
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+              assert any(n.endswith("/LICENSE") for n in names), f"LICENSE missing from wheel: {names}"
+              assert "stats19/py.typed" in names, f"py.typed missing from wheel: {names}"
+              assert "stats19/data/stats19_schema.csv" in names, "schema missing from wheel"
+
+          with tarfile.open(sdists[0]) as tf:
+              names = tf.getnames()
+              assert any(n.endswith("/LICENSE") for n in names), f"LICENSE missing from sdist: {names}"
+              assert any(n.endswith("/src/stats19/py.typed") for n in names), "py.typed missing from sdist"
+          print("Wheel and sdist verified OK")
+          EOF

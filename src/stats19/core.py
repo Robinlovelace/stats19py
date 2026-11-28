@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import urllib.request
 
 import pandas as pd
@@ -219,16 +220,18 @@ def dl_stats19(
             last = dest
             continue
         url = get_url(f)
+        tmp_dest = dest + ".part"
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as resp, open(dest, "wb") as out:  # noqa: S310
-                out.write(resp.read())
+            with urllib.request.urlopen(url, timeout=timeout) as resp, open(tmp_dest, "wb") as out:  # noqa: S310
+                shutil.copyfileobj(resp, out, length=1024 * 1024)
+            os.replace(tmp_dest, dest)
             if not silent:
                 print(f"Data saved at {dest}")
             last = dest
         except Exception:
             print(f"Failed to download file: {url}")
-            if os.path.exists(dest):
-                os.remove(dest)
+            if os.path.exists(tmp_dest):
+                os.remove(tmp_dest)
     return last
 
 
@@ -355,8 +358,9 @@ def read_casualties(
     filename: str = "",
     data_dir: str | None = None,
     format: bool = True,
+    silent: bool = False,
 ) -> pd.DataFrame | None:
-    return read_stats19(year, filename, data_dir, format, "casualty")
+    return read_stats19(year, filename, data_dir, format, "casualty", silent)
 
 
 def read_vehicles(
@@ -364,8 +368,9 @@ def read_vehicles(
     filename: str = "",
     data_dir: str | None = None,
     format: bool = True,
+    silent: bool = False,
 ) -> pd.DataFrame | None:
-    return read_stats19(year, filename, data_dir, format, "vehicle")
+    return read_stats19(year, filename, data_dir, format, "vehicle", silent)
 
 
 def get_stats19(
@@ -378,6 +383,7 @@ def get_stats19(
     format: bool = True,
     output_format: str = "tibble",
     file_name: str | None = None,
+    offline: bool | None = None,
 ) -> pd.DataFrame | None:
     """Download then read, with R ``get_stats19()`` extras.
 
@@ -417,9 +423,15 @@ def get_stats19(
         silent=silent,
         timeout=timeout,
         file_name=file_name,
+        offline=offline,
     )
     read_in = read_stats19(
-        year=year, filename=file_name or "", data_dir=data_dir, format=format, type=type_arg
+        year=year,
+        filename=file_name or "",
+        data_dir=data_dir,
+        format=format,
+        type=type_arg,
+        silent=silent,
     )
     if read_in is None:
         return None
@@ -471,6 +483,7 @@ def get_collisions(
     silent: bool = False,
     output_format: str = "tibble",
     timeout: int = 600,
+    offline: bool | None = None,
 ) -> pd.DataFrame | None:
     """Download, read and format STATS19 collision data (R ``get_collisions()``).
 
@@ -487,6 +500,7 @@ def get_collisions(
         silent=silent,
         output_format=output_format,
         timeout=timeout,
+        offline=offline,
     )
 
 
@@ -499,6 +513,7 @@ def get_casualties(
     silent: bool = False,
     output_format: str = "tibble",
     timeout: int = 600,
+    offline: bool | None = None,
 ) -> pd.DataFrame | None:
     """Download, read and format STATS19 casualty data (R ``get_casualties()``).
 
@@ -515,6 +530,7 @@ def get_casualties(
         silent=silent,
         output_format=output_format,
         timeout=timeout,
+        offline=offline,
     )
 
 
@@ -527,6 +543,7 @@ def get_vehicles(
     silent: bool = False,
     output_format: str = "tibble",
     timeout: int = 600,
+    offline: bool | None = None,
 ) -> pd.DataFrame | None:
     """Download, read and format STATS19 vehicle data (R ``get_vehicles()``).
 
@@ -543,6 +560,7 @@ def get_vehicles(
         silent=silent,
         output_format=output_format,
         timeout=timeout,
+        offline=offline,
     )
 
 
@@ -579,14 +597,17 @@ def format_stats19(x: pd.DataFrame, type: str) -> pd.DataFrame:
                     x = x.rename(columns={old: new_name})
 
     # Code -> label lookups from the golden schema; missing labels -> NA
-    # (masking per-variable, dtype-agnostic: columns may be object or pandas
-    # StringDtype depending on read path)
+    # Preserve NA across both pandas 2.x and 3.x (avoid astype(str) turning NaN into "nan").
     lkps = data.lookups(type)
     for variable, mapping in lkps.items():
         if variable not in x.columns:
             continue
-        x[variable] = x[variable].astype(str).map(lambda v, m=mapping: m.get(v, v))
-        x[variable] = x[variable].where(~x[variable].isin(_MISSING_LABELS))
+        s = x[variable]
+        mask = s.notna()
+        mapped = s.loc[mask].astype(str).map(lambda v, m=mapping: m.get(v, v))
+        out = pd.Series(pd.NA, index=x.index, dtype="object")
+        out.loc[mask] = mapped
+        x[variable] = out.where(~out.isin(_MISSING_LABELS))
 
     # Standardize missing labels across ALL remaining string columns
     # (numeric columns can never contain these strings, so no dtype gate needed)
@@ -598,8 +619,10 @@ def format_stats19(x: pd.DataFrame, type: str) -> pd.DataFrame:
         is_escooter = x["escooter_flag"] == "Vehicle was an e-scooter"
         x.loc[is_escooter & x["vehicle_type"].isna(), "vehicle_type"] = "E-scooter"
 
-    # Merge historic columns into modern counterparts
-    historic = [c for c in x.columns if c.endswith("_historic")]
+    # Merge historic columns into modern counterparts, keeping junction_detail_historic
+    # separate (ropensci/stats19#328: junction_detail is populated before 2024 with code 0
+    # overlapping roundabouts/mini-roundabouts/slip roads, so junction_status() needs it).
+    historic = [c for c in x.columns if c.endswith("_historic") and c != "junction_detail_historic"]
     for hcol in historic:
         primary = _HISTORIC_ALIASES.get(hcol, hcol[: -len("_historic")])
         if primary in x.columns:

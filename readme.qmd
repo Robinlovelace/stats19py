@@ -15,12 +15,24 @@ Python port of the [R `stats19` package](https://github.com/ropensci/stats19)
 R reference outputs.
 
 - **Repo:** `Robinlovelace/stats19py`
-- **PyPI name:** `stats19` (free as of 2026-08-01)
-- **License:** GPL-3.0-or-later (matches the R package)
+- **PyPI name:** `stats19`
+- **License:** MIT
 - **Stack:** Python 3.11+, `uv`, `ruff`, pyright (Pylance-standard), pytest
-- **Spatial:** DuckDB Spatial (not geopandas)
+- **Spatial:** DuckDB Spatial (optional `stats19[geo]` extra for GeoPandas)
 
 ## Install
+
+```bash
+pip install stats19
+# or with uv:
+uv add stats19
+# CLI tool only:
+uv tool install stats19
+# optional GeoPandas support:
+pip install "stats19[geo]"
+```
+
+For local development:
 
 ```bash
 uv sync          # create env, install deps
@@ -95,7 +107,7 @@ plt.savefig("images/leeds-collisions-2025.png", dpi=150)
 plt.show()
 ```
 
-![Collisions in central Leeds, 2025](images/leeds-collisions-2025.png)
+![Collisions in central Leeds, 2025](https://raw.githubusercontent.com/Robinlovelace/stats19py/main/images/leeds-collisions-2025.png)
 
 ## Spatial output via DuckDB Spatial
 
@@ -191,8 +203,9 @@ or `local_authority_ons_district` (as at the collision date) matches.
 | `list_files(year, table)` | Discover available files |
 | `casualty_layer(years, out_dir, ...)` | Collisions and casualties for an area, to Parquet, local files only |
 | `manifest_mismatches(data_dir)` | Compare a data directory with the embedded manifest |
-| `format_sf(df)` | Spatial points via DuckDB Spatial |
+| `format_sf(df)` | Spatial points via DuckDB Spatial (or `GeoDataFrame` with `stats19[geo]`) |
 | `clean_make()` / `clean_model()` / `clean_make_model()` | Clean vehicle makes/models |
+| `junction_status()` | Classify junction vs non-junction collisions (handles `junction_detail` code 0) |
 | `get_MOT(vrm)` / `get_ULEZ(vrm)` | DVSA MOT / TfL ULEZ API lookups |
 
 ## Environment variables

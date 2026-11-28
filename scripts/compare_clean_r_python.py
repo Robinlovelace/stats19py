@@ -48,17 +48,17 @@ print(
     f"py_model={len(py_model)} r_model={len(r_model)}"
 )
 
-nm = sum(1 for a, b in zip(py_make, r_make) if a != b)
-nmo = sum(1 for a, b in zip(py_model, r_model) if a != b)
+nm = sum(1 for a, b in zip(py_make, r_make, strict=True) if a != b)
+nmo = sum(1 for a, b in zip(py_model, r_model, strict=True) if a != b)
 print(f"make mismatch: {nm}/{len(s)}")
-for i, (a, b) in enumerate(zip(py_make, r_make)):
+for i, (a, b) in enumerate(zip(py_make, r_make, strict=True)):
     if a != b:
         print(f"  row {i}: {s[i]!r} -> py={a!r} r={b!r}")
         if nm > 8:
             break
 print(f"model mismatch: {nmo}/{len(s)}")
 shown = 0
-for i, (a, b) in enumerate(zip(py_model, r_model)):
+for i, (a, b) in enumerate(zip(py_model, r_model, strict=True)):
     if a != b:
         print(f"  row {i}: {s[i]!r} -> py={a!r} r={b!r}")
         shown += 1

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import duckdb
 import pytest
 
 from stats19 import get_stats19, read_casualties, read_collisions
@@ -12,10 +11,10 @@ pytestmark = pytest.mark.usefixtures("skipif_no_spatial")
 
 @pytest.fixture(scope="module")
 def skipif_no_spatial():
+    from stats19.spatial import _connect_spatial
+
     try:
-        con = duckdb.connect()
-        con.execute("INSTALL spatial")
-        con.execute("LOAD spatial")
+        con = _connect_spatial()
         con.close()
     except Exception:
         pytest.skip("DuckDB spatial extension unavailable")
@@ -25,8 +24,9 @@ def test_get_stats19_end_to_end(data_dir_2024) -> None:
     """get_stats19 downloads-if-needed then reads formatted collisions."""
     df = get_stats19(year=2024, type="collision", data_dir=str(data_dir_2024), silent=True)
     assert df is not None
-    assert df.shape == (100927, 42)
+    assert df.shape == (100927, 43)
     assert "collision_severity" in df.columns
+    assert "junction_detail_historic" in df.columns
 
 
 def test_get_collisions_helper(data_dir_2024) -> None:
@@ -37,7 +37,7 @@ def test_get_collisions_helper(data_dir_2024) -> None:
     ref = get_stats19(year=2024, type="collision", data_dir=str(data_dir_2024), silent=True)
     assert df is not None and ref is not None
     assert df.equals(ref)
-    assert df.shape == (100927, 42)
+    assert df.shape == (100927, 43)
 
 
 def test_get_casualties_helper(data_dir_2024) -> None:
@@ -86,8 +86,8 @@ def test_get_stats19_sf_output_format(data_dir_2024) -> None:
     assert df is not None
     assert "geom" in df.columns
     assert df.shape[0] <= 100927  # NA-coordinate rows dropped
-    # 42 formatted cols - 2 coordinate cols + 1 geom col = 41
-    assert df.shape[1] == 41
+    # 43 formatted cols - 2 coordinate cols + 1 geom col = 42
+    assert df.shape[1] == 42
 
 
 def test_multi_year_read_concatenates(data_dir_2024) -> None:

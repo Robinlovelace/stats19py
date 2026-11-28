@@ -126,11 +126,13 @@ _MERC_CLASS_RE = re.compile(
 )
 
 
-def _normalise(s: str) -> str:
+def _normalise(s: object) -> str | None:
     """Uppercase, strip parentheticals and trim (R stringr steps)."""
-    s = s.upper()
-    s = re.sub(r"\s*\([^)]+\)", "", s)
-    return s.strip()
+    if s is None or (isinstance(s, float) and pd.isna(s)):
+        return None
+    text = str(s).upper()
+    text = re.sub(r"\s*\([^)]+\)", "", text)
+    return text.strip()
 
 
 def extract_make_stats19(generic_make_model: pd.Series) -> pd.Series:
@@ -138,16 +140,17 @@ def extract_make_stats19(generic_make_model: pd.Series) -> pd.Series:
 
     Handles multi-word makes first, then falls back to the first word.
     """
-    out = generic_make_model.map(_normalise)
-    matched = pd.Series(False, index=out.index)
+    out = generic_make_model.map(_normalise).astype("object")
+    matched = out.isna()
     for prefix, make in _MULTIWORD_MAKES:
         mask = out.str.startswith(prefix, na=False) & ~matched
         out.loc[mask] = make
         matched = matched | mask
     # Default: first word (only for rows that matched no multi-word prefix)
     sub = out.loc[~matched]
-    first_word = sub.str.split(" ", n=1, expand=True)[0]
-    out.loc[~matched] = first_word.values
+    if len(sub) > 0:
+        first_word = sub.str.split(" ", n=1, expand=True)[0]
+        out.loc[~matched] = first_word.values
     return out
 
 
@@ -156,55 +159,64 @@ def clean_make(make: pd.Series, extract_make: bool = True) -> pd.Series:
     if extract_make:
         make = extract_make_stats19(make)
 
-    # Title-case everything except the all-caps brands
-    out = make.map(lambda v: v if v in _UPPERCASE_MAKES else _str_to_title(str(v)))
+    def _title_or_keep(v: object) -> str | None:
+        if v is None or (isinstance(v, float) and pd.isna(v)):
+            return None
+        text = str(v)
+        return text if text in _UPPERCASE_MAKES else _str_to_title(text)
 
-    def _fix(v: str) -> str | None:
-        if v in _NA_MAKES:
+    # Title-case everything except the all-caps brands
+    out = make.map(_title_or_keep)
+
+    def _fix(v: object) -> str | None:
+        if v is None or (isinstance(v, float) and pd.isna(v)):
             return None
-        if re.search(r"Volksw|VW", v, re.IGNORECASE):
+        s = str(v)
+        if s in _NA_MAKES:
+            return None
+        if re.search(r"Volksw|VW", s, re.IGNORECASE):
             return "Volkswagen"
-        if "Citro" in v:
+        if "Citro" in s:
             return "Citroen"
-        if "Merc" in v:
+        if "Merc" in s:
             return "Mercedes"
-        if "Range Rover" in v:
+        if "Range Rover" in s:
             return "Land Rover"
-        if "Geely" in v:
+        if "Geely" in s:
             return "Geely"
-        if re.search(r"oda|Oda", v):
+        if re.search(r"oda|Oda", s):
             return "Skoda"
-        if v == "Daf":
+        if s == "Daf":
             return "DAF"
-        if v == "Leyland Daf":
+        if s == "Leyland Daf":
             return "DAF"
-        if v == "Dennis":
+        if s == "Dennis":
             return "Alexander Dennis"
-        if v == "Case":
+        if s == "Case":
             return "Case IH"
-        if v in ("London Taxis Int", "London Taxis International"):
+        if s in ("London Taxis Int", "London Taxis International"):
             return "London Taxis International"
-        if v == "Ssangyong":
+        if s == "Ssangyong":
             return "SsangYong"
-        if v in ("Smart", "smart"):
+        if s in ("Smart", "smart"):
             return "smart"
-        if v == "Mini":
+        if s == "Mini":
             return "MINI"
-        if v == "Iveco-Ford":
+        if s == "Iveco-Ford":
             return "Iveco"
-        if v == "Enfield":
+        if s == "Enfield":
             return "Royal Enfield"
-        if re.search(r"Man/Vw", v, re.IGNORECASE):
+        if re.search(r"Man/Vw", s, re.IGNORECASE):
             return "MAN"
-        if v == "Int.":
+        if s == "Int.":
             return "International"
-        if v in ("Freight", "Freight Rover"):
+        if s in ("Freight", "Freight Rover"):
             return "Freight Rover"
-        if v == "Austin Morris":
+        if s == "Austin Morris":
             return "Austin Morris"
-        if "Redacted" in v:
+        if "Redacted" in s:
             return None
-        return v
+        return s
 
     return out.map(_fix)
 
@@ -277,7 +289,79 @@ def clean_make_model(generic_make_model: pd.Series) -> pd.Series:
     """Combined clean make + model (R ``clean_make_model()``)."""
     make = clean_make(generic_make_model)
     model = clean_model(generic_make_model)
-    res = make.astype(str) + " " + model.astype(str)
-    res = res.str.replace(" NA", "", regex=False).str.replace("NA ", "", regex=False)
-    res = res.where(res.ne("NA"))
-    return res
+    out: list[str | None] = []
+    for mk, md in zip(make, model, strict=True):
+        mk_ok = mk is not None and not pd.isna(mk)
+        md_ok = md is not None and not pd.isna(md)
+        if mk_ok and md_ok:
+            out.append(f"{mk} {md}")
+        elif mk_ok:
+            out.append(str(mk))
+        elif md_ok:
+            out.append(str(md))
+        else:
+            out.append(None)
+    return pd.Series(out, index=generic_make_model.index, dtype="object")
+
+
+def _match_stats19_code(values: pd.Series, variable: str, codes: set[int]) -> pd.Series:
+    """True where ``values`` matches ``codes`` as raw numbers, code strings, or labels."""
+    from stats19 import data
+
+    if pd.api.types.is_numeric_dtype(values):
+        return values.isin(list(codes)).fillna(False).astype(bool)
+    code_list = [str(c) for c in codes]
+    schema = data.schema()
+    mask = (schema["variable"] == variable) & schema["code"].astype(str).isin(code_list)
+    labels = {str(lbl) for lbl in schema.loc[mask, "label"].tolist() if pd.notna(lbl)}
+    allowed = set(code_list) | labels
+    return values.map(
+        lambda v: (str(v) in allowed) if (v is not None and not pd.isna(v)) else False
+    ).astype(bool)
+
+
+def junction_status(
+    junction_detail: pd.Series,
+    junction_detail_historic: pd.Series | None = None,
+    road_type: pd.Series | None = None,
+) -> pd.Series:
+    """Classify collisions as ``"junction"`` or ``"not junction"`` (R ``junction_status()``).
+
+    In DfT STATS19 data, ``junction_detail`` code 0 ("Not at junction or within
+    20 metres") also covers roundabouts, mini-roundabouts, and slip roads, which
+    puts ~113,000 junction collisions (2015–2023) in the non-junction group when
+    filtering on ``junction_detail`` alone (see ``ropensci/stats19#328``).
+
+    Uses ``junction_detail_historic`` where known, falling back to
+    ``junction_detail`` and ``road_type`` (roundabout / slip road). Works on
+    both raw numeric/string codes and formatted text labels.
+    """
+    idx = junction_detail.index
+    hist = (
+        junction_detail_historic
+        if junction_detail_historic is not None
+        else pd.Series([pd.NA] * len(idx), index=idx, dtype="object")
+    )
+    rt = (
+        road_type
+        if road_type is not None
+        else pd.Series([pd.NA] * len(idx), index=idx, dtype="object")
+    )
+
+    historic_not_junction = _match_stats19_code(hist, "junction_detail_historic", {0})
+    historic_junction = _match_stats19_code(
+        hist, "junction_detail_historic", {1, 2, 3, 5, 6, 7, 8, 9}
+    )
+    historic_known = historic_not_junction | historic_junction
+
+    new_junction = _match_stats19_code(junction_detail, "junction_detail", {13, 16, 17, 18, 19})
+    new_zero = _match_stats19_code(junction_detail, "junction_detail", {0})
+    roundabout_or_slip = _match_stats19_code(rt, "road_type", {1, 7})
+
+    out = pd.Series([None] * len(idx), index=idx, dtype="object")
+    out.loc[~historic_known & new_zero & ~roundabout_or_slip] = "not junction"
+    out.loc[~historic_known & new_zero & roundabout_or_slip] = "junction"
+    out.loc[~historic_known & new_junction] = "junction"
+    out.loc[historic_junction] = "junction"
+    out.loc[historic_not_junction] = "not junction"
+    return out

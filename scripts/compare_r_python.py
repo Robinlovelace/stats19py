@@ -99,7 +99,6 @@ def compare(table: str, year: int) -> dict:
 
     # Type-level comparison (python dtypes vs R classes written in meta)
     meta = pd.read_csv(REF_DIR / f"meta_{table}_{year}.csv")
-    r_classes = meta["classes"].iloc[0].split(",")
     r_names_m = meta["column_names"].iloc[0].split(",")
     py_dtypes = {c: str(py[c].dtype) for c in py.columns}
     report["dtype_map"] = {c: py_dtypes.get(c) for c in r_names_m[:10]}

@@ -25,6 +25,7 @@ from stats19.clean import (
     clean_make_model,
     clean_model,
     extract_make_stats19,
+    junction_status,
 )
 from stats19.core import (
     dl_stats19,
@@ -85,6 +86,7 @@ __all__ = [
     "get_stats19_adjustments",
     "get_url",
     "get_vehicles",
+    "junction_status",
     "list_files",
     "locate_files",
     "locate_one_file",

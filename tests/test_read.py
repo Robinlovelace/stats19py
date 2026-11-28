@@ -56,6 +56,7 @@ READERS = {
 def test_read_rows_and_cols(table: str, year: int, expected_rows: int, expected_cols: int) -> None:
     fn = READERS[table]
     df = fn(year=year, format=False)
+    assert df is not None
     assert len(df) == expected_rows
     assert len(df.columns) == expected_cols
 
@@ -66,6 +67,7 @@ def test_read_column_names_match_r(table: str) -> None:
     meta = _raw_meta(table, 2024)
     r_names = meta["column_names"].split(",")
     df = READERS[table](year=2024, format=False)
+    assert df is not None
     assert list(df.columns) == r_names
 
 
@@ -75,10 +77,11 @@ def test_read_numeric_columns_are_numeric(table: str) -> None:
     meta = _raw_meta(table, 2024)
     r_names = meta["column_names"].split(",")
     r_classes = meta["classes"].split(",")
-    numeric_cols = [n for n, c in zip(r_names, r_classes) if c == "numeric"]
+    numeric_cols = [n for n, c in zip(r_names, r_classes, strict=True) if c == "numeric"]
     assert numeric_cols, "expected some numeric columns in reference"
 
     df = READERS[table](year=2024, format=False)
+    assert df is not None
     for col in numeric_cols:
         assert pd.api.types.is_numeric_dtype(df[col]), f"{col} should be numeric"
 

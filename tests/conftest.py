@@ -17,7 +17,9 @@ def data_dir_2024() -> Path:
         d = Path(env)
     if not (d / "dft-road-casualty-statistics-collision-2024.csv").exists():
         pytest.skip(
-            "real DfT data not downloaded (run: uv run python -c 'from stats19 import dl_stats19; dl_stats19(2024, data_dir=\"data\")')"
+            "real DfT data not downloaded "
+            "(run: uv run python -c 'from stats19 import dl_stats19; "
+            'dl_stats19(2024, data_dir="data")\')'
         )
     return d
 

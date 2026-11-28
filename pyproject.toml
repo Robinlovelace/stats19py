@@ -6,20 +6,30 @@ readme = "README.md"
 authors = [
     { name = "Robin Lovelace", email = "rob00x@gmail.com" }
 ]
-license = { text = "GPL-3.0-or-later" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 keywords = ["transport", "road-safety", "stats19", "uk", "data"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
 ]
 dependencies = [
     "duckdb>=1.0",
-    "pandas>=3.0.5",
+    "pandas>=2.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Robinlovelace/stats19py"
+Repository = "https://github.com/Robinlovelace/stats19py"
+Issues = "https://github.com/Robinlovelace/stats19py/issues"
+Changelog = "https://github.com/Robinlovelace/stats19py/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 geo = ["geopandas>=1.0"]
@@ -35,6 +45,7 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["scripts/debug_*.py", "scripts/diag_*.py", "scripts/diagnose_*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "TID"]

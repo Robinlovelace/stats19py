@@ -4,8 +4,8 @@ Pure-Python implementation, from first principles, mirroring the API and behavio
 the [ropensci/stats19](https://github.com/ropensci/stats19) R package (v4.1.0-dev).
 
 - **Repo:** `Robinlovelace/stats19py` (this repo) — code lives here, separate from the R package
-- **PyPI name:** `stats19` (free as of 2026-08-01; `pystats19` is taken by a stalled third-party port)
-- **License:** GPL-3.0-or-later (matches the R package)
+- **PyPI name:** `stats19` (free; `pystats19` is taken by a third-party port)
+- **License:** MIT
 - **Stack:** Python 3.11+, `uv` for env/pkg management, `ruff` for lint+format,
   Pylance (standard mode) + pyright for type checking, pytest for TDD.
 - **Data layer:** pandas (DataFrame) + DuckDB (optional ingestion engine, mirrors R `engine = "duckdb"`, PR #307)

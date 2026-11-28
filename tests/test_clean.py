@@ -60,8 +60,35 @@ def test_clean_model_invalid_to_na() -> None:
 
 
 def test_clean_make_model_combines() -> None:
-    s = pd.Series(["FORD FIESTA", "BMW 3 SERIES"])
-    assert clean.clean_make_model(s).tolist() == ["Ford Fiesta", "BMW 3 Series"]
+    s = pd.Series(["FORD FIESTA", "BMW 3 SERIES", "FORD", "-1", None])
+    out = clean.clean_make_model(s).tolist()
+    assert out[:3] == ["Ford Fiesta", "BMW 3 Series", "Ford"]
+    assert pd.isna(out[3]) and pd.isna(out[4])
+
+
+def test_junction_status_codes_and_labels() -> None:
+    # Raw numeric codes: historic disambiguates junction_detail == 0
+    out = clean.junction_status(
+        pd.Series([0, 0, 0, 13, 0, -1]),
+        pd.Series([1, 0, -1, -1, -1, -1]),
+        pd.Series([1, 6, 1, 6, 6, 6]),
+    ).tolist()
+    assert out[:5] == ["junction", "not junction", "junction", "junction", "not junction"]
+    assert pd.isna(out[5])
+
+    # Formatted text labels produce identical classification
+    out_lbl = clean.junction_status(
+        pd.Series(
+            [
+                "Not at junction or within 20 metres",
+                "Not at junction or within 20 metres",
+                "T or staggered junction",
+            ]
+        ),
+        pd.Series(["Roundabout", None, None]),
+        pd.Series(["Roundabout", "Slip road", "Single carriageway"]),
+    ).tolist()
+    assert out_lbl == ["junction", "junction", "junction"]
 
 
 def test_str_to_title_matches_r_icu_rules() -> None:
